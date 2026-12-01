@@ -6,6 +6,7 @@ import {
   Alert,
   Dimensions,
   Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -181,6 +182,8 @@ export default function GymDetailScreen() {
   const [paseVence, setPaseVence] = useState<string | null>(null);
   const [sinPase, setSinPase] = useState<Record<string, boolean>>({});
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // Visor de las fotos de una Experiencia (cada evento tiene las suyas).
+  const [claseViewer, setClaseViewer] = useState<{ photos: string[]; index: number } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const [scrolledToTarget, setScrolledToTarget] = useState(false);
 
@@ -539,12 +542,28 @@ export default function GymDetailScreen() {
               {clase.descripcion && (
                 <Text style={styles.cardDescripcion}>{clase.descripcion}</Text>
               )}
-              <Text style={styles.cardSubtitle}>
-                {precioEfectivo(clase) < clase.credits && (
-                  <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
-                )}
-                {precioEfectivo(clase)} créditos
-              </Text>
+              {modoPlano && (clase.fotos?.length ?? 0) > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.claseFotos}>
+                  {clase.fotos!.map((url, index) => (
+                    <Pressable
+                      key={url}
+                      onPress={() =>
+                        setClaseViewer({ photos: clase.fotosFull?.length ? clase.fotosFull : clase.fotos!, index })
+                      }
+                    >
+                      <Image source={{ uri: url }} style={styles.claseFoto} />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+              {!clase.linkExterno && (
+                <Text style={styles.cardSubtitle}>
+                  {precioEfectivo(clase) < clase.credits && (
+                    <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
+                  )}
+                  {precioEfectivo(clase)} créditos
+                </Text>
+              )}
               {!clase.proximamente && clase.cuposDisponibles > 0 && clase.cuposDisponibles <= 2 && (
                 <Text style={styles.cuposAviso}>
                   {clase.cuposDisponibles === 1
@@ -600,7 +619,18 @@ export default function GymDetailScreen() {
                 <Text style={styles.successText}>Ya reservaste esta clase.</Text>
               )}
 
-              {yaReservada ? (
+              {clase.linkExterno ? (
+                // Experiencia de un aliado (ej. Ozlo): se reserva en su
+                // propia página, no con créditos de UNIQUE.
+                <View>
+                  <Text style={styles.mutedText}>
+                    Esta experiencia se reserva directamente en la página de nuestro aliado.
+                  </Text>
+                  <Pressable style={styles.button} onPress={() => Linking.openURL(clase.linkExterno!)}>
+                    <Text style={styles.buttonText}>Reservar ↗</Text>
+                  </Pressable>
+                </View>
+              ) : yaReservada ? (
                 <Text style={styles.successText}>Ya reservaste esta clase.</Text>
               ) : !clase.proximamente && !reservasAbiertas ? (
                 <Text style={styles.mutedText}>
@@ -781,6 +811,13 @@ export default function GymDetailScreen() {
           onClose={() => setViewerIndex(null)}
         />
       )}
+      {claseViewer && (
+        <PhotoViewer
+          photos={claseViewer.photos}
+          initialIndex={claseViewer.index}
+          onClose={() => setClaseViewer(null)}
+        />
+      )}
     </>
   );
 }
@@ -896,6 +933,8 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 15, fontWeight: "700", color: "#063009" },
   cardSubtitle: { fontSize: 13, color: "#06300999", marginTop: 4 },
   cardDescripcion: { fontSize: 13, color: "#063009b3", marginTop: 4 },
+  claseFotos: { marginTop: 10, marginHorizontal: -2 },
+  claseFoto: { width: 112, height: 112, borderRadius: 12, marginHorizontal: 2 },
   creditsStrikethrough: { textDecorationLine: "line-through", color: "#06300966" },
   cuposAviso: {
     fontSize: 12,

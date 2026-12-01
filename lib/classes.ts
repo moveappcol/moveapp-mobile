@@ -15,6 +15,14 @@ export type Clase = {
    * pueda reservar" en vez de Reservar/clase llena, sin importar los
    * cupos. Ver el mismo campo en el backend (src/lib/classes.ts). */
   proximamente: boolean;
+  /** Fotos propias de la clase (solo se muestran en Experiencias) — versión
+   * liviana para la tarjeta y versión completa para el visor. Opcionales:
+   * vacías o ausentes si la clase no tiene. */
+  fotos?: string[];
+  fotosFull?: string[];
+  /** Link a la página de reservas de un aliado (ej. Ozlo): si viene, el
+   * botón Reservar abre ese link en vez de reservar con créditos. */
+  linkExterno?: string | null;
 };
 
 export function precioEfectivo(clase: Pick<Clase, "credits" | "descuentoCreditos">): number {
