@@ -1,6 +1,6 @@
 import { useAuth, useUser } from "@clerk/expo";
-import { Link } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { Link, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -127,9 +127,14 @@ function SignedInView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Cada vez que se entra a la pestaña, no solo la primera: las pestañas
+  // quedan montadas, y sin esto el saldo de créditos se quedaba con el de
+  // la última vez que se abrió la app.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   function confirmCancelPlan() {
     Alert.alert(
