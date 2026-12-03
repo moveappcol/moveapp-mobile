@@ -20,11 +20,12 @@ import {
   formatCOP,
   precioCreditosSueltos,
 } from "@/lib/credits-pricing";
-import { tokenizeCard, tokenizeNequi } from "@/lib/wompi";
+import { tokenizeCard } from "@/lib/wompi";
 import { MetodoPagoToggle, NequiFields, type MetodoPago } from "@/components/MetodoPago";
 
 type Config = { wompiPublicKey: string; permalinkAcceptance: string; permalinkPersonalAuth: string };
-type BuyResult = { ok: true; credits: number } | { ok: false; error: string; pending?: boolean };
+type BuyResult = { ok: true; credits: number } | { ok: false; error: string; pending?: boolean; reference?: string };
+type EstadoPago = { estado: "Pendiente" | "Aprobado" | "Rechazado" | null; creditos?: number };
 
 /** Compra de créditos sueltos, sin plan — para quien solo quiere probar una
  * clase puntual (ver chargeCreditosSueltos en el backend). Sirven para
@@ -83,22 +84,19 @@ export default function CreditosSueltosScreen() {
 
     setSubmitting(true);
     try {
-      const cardToken =
-        metodo === "nequi"
-          ? await tokenizeNequi({
-              publicKey: config.wompiPublicKey,
-              telefono: telefonoNequi,
-              onEsperando: () => setEsperandoNequi(true),
-            })
-          : await tokenizeCard({
-              publicKey: config.wompiPublicKey,
-              number,
-              cvc,
-              expMonth,
-              expYear,
-              cardHolder,
-            });
-      setEsperandoNequi(false);
+      if (metodo === "nequi") {
+        await pagarConNequi();
+        return;
+      }
+
+      const cardToken = await tokenizeCard({
+        publicKey: config.wompiPublicKey,
+        number,
+        cvc,
+        expMonth,
+        expYear,
+        cardHolder,
+      });
 
       const token = await getToken();
       const result = await apiFetch<BuyResult>("/creditos/sueltos", token, {
@@ -119,6 +117,42 @@ export default function CreditosSueltosScreen() {
       setEsperandoNequi(false);
       setSubmitting(false);
     }
+  }
+
+  /** Nequi como pago ÚNICO (sin vincular la cuenta): el backend le manda a
+   * la persona un cobro a su app de Nequi y aquí se espera (~3 min) a que
+   * lo apruebe. Los créditos los acredita el webhook de Wompi. */
+  async function pagarConNequi() {
+    const token = await getToken();
+    const result = await apiFetch<BuyResult>("/creditos/sueltos", token, {
+      method: "POST",
+      body: { cantidad, metodo: "nequi", telefono: telefonoNequi },
+    });
+    if (result.ok) {
+      setSuccess(result.credits);
+      return;
+    }
+    if (!result.pending || !result.reference) {
+      setError(result.error);
+      return;
+    }
+    setEsperandoNequi(true);
+    for (let intento = 0; intento < 60; intento++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const estado = await apiFetch<EstadoPago>(
+        `/creditos/sueltos?referencia=${encodeURIComponent(result.reference)}`,
+        await getToken()
+      ).catch(() => null);
+      if (estado?.estado === "Aprobado") {
+        setSuccess(estado.creditos ?? cantidad);
+        return;
+      }
+      if (estado?.estado === "Rechazado") {
+        setError("El pago en Nequi fue rechazado o no se aprobó. Inténtalo de nuevo.");
+        return;
+      }
+    }
+    setError("Todavía no vemos la aprobación en Nequi. Si ya pagaste, tus créditos aparecerán en unos minutos en tu perfil.");
   }
 
   return (
@@ -164,17 +198,17 @@ export default function CreditosSueltosScreen() {
               <Text style={styles.totalText}>Total: {formatCOP(precio)}</Text>
             </View>
 
-            <MetodoPagoToggle metodo={metodo} setMetodo={setMetodo} />
+              <MetodoPagoToggle metodo={metodo} setMetodo={setMetodo} />
             {metodo === "nequi" ? (
               <NequiFields
                 telefono={telefonoNequi}
                 setTelefono={setTelefonoNequi}
-                esperando={esperandoNequi}
-                ayuda="Te llegará una solicitud a tu app de Nequi para autorizar este pago. Acéptala para terminar."
+                esperando={false}
+                ayuda="Te llegará una notificación a tu app de Nequi para aprobar este pago. Es un pago único: no se vincula tu cuenta."
               />
             ) : (
               <>
-              <Text style={styles.label}>Número de tarjeta</Text>
+            <Text style={styles.label}>Número de tarjeta</Text>
               <TextInput
                 style={styles.input}
                 keyboardType="number-pad"
@@ -224,6 +258,12 @@ export default function CreditosSueltosScreen() {
                 </View>
               </View>
               </>
+            )}
+
+            {esperandoNequi && (
+              <Text style={styles.nequiEsperando}>
+                📲 Te enviamos el pago a tu app de Nequi. Ábrela y apruébalo; cuando vuelvas, terminamos.
+              </Text>
             )}
 
             <View style={styles.acceptRow}>
@@ -303,6 +343,15 @@ const styles = StyleSheet.create({
   acceptText: { flex: 1, fontSize: 12.5, color: "#063009" },
   linkText: { color: "#ff4f3f", fontWeight: "600" },
   errorText: { color: "#ff4f3f", fontSize: 13, marginTop: 4, marginBottom: 8 },
+  nequiEsperando: {
+    marginTop: 12,
+    backgroundColor: "#d9f99d66",
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#063009",
+  },
   successText: { marginTop: 24, fontSize: 15, fontWeight: "600", color: "#0a8a3f", textAlign: "center" },
   button: {
     marginTop: 8,
