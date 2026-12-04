@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { apiFetch } from "@/lib/api";
 import { BackButton } from "@/components/BackButton";
 
-type CanjearResult = { ok: true; credits: number } | { ok: false; error: string };
+type CanjearResult = { ok: true; credits: number } | { ok: false; error: string; descuento?: number };
 
 /** Canjea un código de regalo a la cuenta logueada — equivalente móvil de
  * /canjear en la web, pero sin el campo de correo libre (ver nota en
@@ -18,10 +18,13 @@ export default function CanjearScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
+  // Código de descuento escrito aquí por error: se ofrece ir a elegir plan con él.
+  const [descuento, setDescuento] = useState<number | null>(null);
 
   async function handleSubmit() {
     if (!codigo.trim()) return;
     setError(null);
+    setDescuento(null);
     setSubmitting(true);
     try {
       const token = await getToken();
@@ -33,6 +36,7 @@ export default function CanjearScreen() {
         setCredits(result.credits);
       } else {
         setError(result.error);
+        if (result.descuento) setDescuento(result.descuento);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos canjear el código.");
@@ -76,7 +80,7 @@ export default function CanjearScreen() {
             <Text style={styles.label}>Código del regalo</Text>
             <TextInput
               style={styles.input}
-              placeholder="XXXX-XXXX"
+              placeholder="Código del regalo"
               placeholderTextColor="#06300966"
               autoCapitalize="characters"
               value={codigo}
@@ -84,6 +88,14 @@ export default function CanjearScreen() {
             />
 
             {error && <Text style={styles.errorText}>{error}</Text>}
+            {descuento !== null && (
+              <Pressable
+                style={styles.button}
+                onPress={() => router.push({ pathname: "/(tabs)/planes", params: { cupon: codigo.trim() } })}
+              >
+                <Text style={styles.buttonText}>Elegir mi plan con {descuento}% de descuento</Text>
+              </Pressable>
+            )}
 
             <Pressable
               disabled={submitting || !codigo.trim()}

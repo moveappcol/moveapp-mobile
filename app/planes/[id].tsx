@@ -43,7 +43,7 @@ type ReferidoState =
   | { status: "valid"; esInfluencer: boolean };
 
 export default function PlanCheckoutScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, cupon } = useLocalSearchParams<{ id: string; cupon?: string }>();
   const router = useRouter();
   const { isLoaded, isSignedIn, getToken } = useAuth();
 
@@ -68,7 +68,9 @@ export default function PlanCheckoutScreen() {
   const [success, setSuccess] = useState<number | null>(null);
   const [freeRedeemed, setFreeRedeemed] = useState<number | null>(null);
 
-  const [couponInput, setCouponInput] = useState("");
+  // ?cupon= llega desde "Canjear un regalo" cuando alguien escribió ahí un
+  // código de descuento — se precarga para que solo tenga que validarlo.
+  const [couponInput, setCouponInput] = useState(typeof cupon === "string" ? cupon : "");
   const [coupon, setCoupon] = useState<CouponState>({ status: "idle" });
   const [codigoReferidoInput, setCodigoReferidoInput] = useState("");
   const [referido, setReferido] = useState<ReferidoState>({ status: "idle" });
@@ -273,6 +275,42 @@ export default function PlanCheckoutScreen() {
           <View style={styles.form}>
             {configError && <Text style={styles.errorText}>{configError}</Text>}
 
+            <Text style={styles.label}>¿Tienes un código de descuento? Escríbelo aquí</Text>
+            <View style={styles.codeRow}>
+              <TextInput
+                style={[styles.input, styles.codeInput]}
+                placeholder="Código de descuento"
+                placeholderTextColor="#06300966"
+                autoCapitalize="characters"
+                value={couponInput}
+                onChangeText={(text) => {
+                  setCouponInput(text);
+                  setCoupon({ status: "idle" });
+                }}
+              />
+              <Pressable
+                style={styles.codeButton}
+                disabled={coupon.status === "loading" || !couponInput.trim()}
+                onPress={handleValidarCupon}
+              >
+                <Text style={styles.codeButtonText}>
+                  {coupon.status === "loading" ? "..." : "Validar"}
+                </Text>
+              </Pressable>
+            </View>
+            {coupon.status === "invalid" && <Text style={styles.errorText}>{coupon.error}</Text>}
+            {coupon.status === "valid-descuento" && (
+              <Text style={styles.successTextSmall}>
+                Código aplicado — {coupon.descuentoPorcentaje}% de descuento en tu primer mes ✓
+              </Text>
+            )}
+            {coupon.status === "valid-gratis" && (
+              <Text style={styles.successTextSmall}>
+                Este código te da {coupon.creditos} créditos gratis 🎁, sin necesidad de tarjeta.
+              </Text>
+            )}
+
+
             {coupon.status !== "valid-gratis" && (
               <View style={styles.metodoRow}>
                 {(["tarjeta", "nequi"] as const).map((m) => (
@@ -363,42 +401,6 @@ export default function PlanCheckoutScreen() {
                   </View>
                 </View>
               </>
-            )}
-
-            <Text style={styles.label}>Te regalaron un plan, canjéalo aquí (opcional)</Text>
-            <View style={styles.codeRow}>
-              <TextInput
-                style={[styles.input, styles.codeInput]}
-                placeholder="Código de cupón"
-                placeholderTextColor="#06300966"
-                autoCapitalize="characters"
-                value={couponInput}
-                onChangeText={(text) => {
-                  setCouponInput(text);
-                  setCoupon({ status: "idle" });
-                }}
-              />
-              <Pressable
-                style={styles.codeButton}
-                disabled={coupon.status === "loading" || !couponInput.trim()}
-                onPress={handleValidarCupon}
-              >
-                <Text style={styles.codeButtonText}>
-                  {coupon.status === "loading" ? "..." : "Validar"}
-                </Text>
-              </Pressable>
-            </View>
-            {coupon.status === "invalid" && <Text style={styles.errorText}>{coupon.error}</Text>}
-            {coupon.status === "valid-descuento" && (
-              <Text style={styles.successTextSmall}>
-                Cupón aplicado — {coupon.descuentoPorcentaje}% de descuento ✓
-              </Text>
-            )}
-            {coupon.status === "valid-gratis" && (
-              <Text style={styles.successTextSmall}>
-                Te regalaron un plan, canjéalo aquí 🎁 — te da {coupon.creditos} créditos gratis,
-                sin necesidad de tarjeta.
-              </Text>
             )}
 
             {coupon.status === "valid-gratis" ? (

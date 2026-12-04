@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   CREDIT_PLANS,
@@ -11,6 +11,7 @@ import {
 import NavidadCard from "@/components/NavidadCard";
 
 export default function PlanesScreen() {
+  const { cupon } = useLocalSearchParams<{ cupon?: string }>();
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <NavidadCard />
@@ -47,7 +48,7 @@ export default function PlanesScreen() {
           <Text style={styles.ahorras}>
             Ahorras ~{ahorroPorcentaje(plan)}% vs. clase suelta en el gimnasio
           </Text>
-          <Link href={`/planes/${plan.id}`} asChild>
+          <Link href={cupon ? `/planes/${plan.id}?cupon=${encodeURIComponent(cupon)}` : `/planes/${plan.id}`} asChild>
             <Pressable style={styles.button}>
               <Text style={styles.buttonText}>Suscribirme</Text>
             </Pressable>
@@ -65,6 +66,9 @@ export default function PlanesScreen() {
           <Text style={styles.canjearLinkText}>¿Te regalaron un plan? Canjéalo aquí →</Text>
         </Pressable>
       </Link>
+      <Text style={styles.descuentoNota}>
+        ¿Tienes un código de descuento? Elige tu plan arriba y escríbelo en "Código de descuento" antes de pagar.
+      </Text>
 
       <View style={styles.sueltosCard}>
         <Text style={styles.sueltosTitle}>¿Quieres solo un crédito puntual?</Text>
@@ -143,6 +147,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   canjearLinkText: { fontSize: 13, fontWeight: "700", color: "#063009" },
+  descuentoNota: { fontSize: 12, color: "#063009b3", textAlign: "center", marginTop: 6, marginHorizontal: 12, lineHeight: 17 },
   sueltosCard: {
     borderWidth: 1,
     borderColor: "#06300922",
