@@ -3,7 +3,7 @@
     "name": "UNIQUE",
     "slug": "unique-app",
     "scheme": "uniqueapp",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -84,9 +84,7 @@
       }
     },
     "owner": "uniqueappcol",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.3",
     "updates": {
       "url": "https://u.expo.dev/fe5b463e-324e-49b0-acf9-fbd2cd6aab27"
     }
