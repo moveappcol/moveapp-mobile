@@ -120,8 +120,8 @@ export default function CreditosSueltosScreen() {
   }
 
   /** Nequi como pago ÚNICO (sin vincular la cuenta): el backend le manda a
-   * la persona un cobro a su app de Nequi y aquí se espera (~3 min) a que
-   * lo apruebe. Los créditos los acredita el webhook de Wompi. */
+   * la persona un cobro a su app de Nequi y aquí se espera (~10 min, lo
+   * mismo que da Nequi antes de caducarlo) a que lo apruebe. Los créditos los acredita el webhook de Wompi. */
   async function pagarConNequi() {
     const token = await getToken();
     const result = await apiFetch<BuyResult>("/creditos/sueltos", token, {
@@ -137,7 +137,7 @@ export default function CreditosSueltosScreen() {
       return;
     }
     setEsperandoNequi(true);
-    for (let intento = 0; intento < 60; intento++) {
+    for (let intento = 0; intento < 200; intento++) {
       await new Promise((r) => setTimeout(r, 3000));
       const estado = await apiFetch<EstadoPago>(
         `/creditos/sueltos?referencia=${encodeURIComponent(result.reference)}`,
@@ -262,7 +262,7 @@ export default function CreditosSueltosScreen() {
 
             {esperandoNequi && (
               <Text style={styles.nequiEsperando}>
-                📲 Te enviamos el pago a tu app de Nequi. Ábrela y apruébalo; cuando vuelvas, terminamos.
+                📲 Te enviamos el pago a tu app de Nequi. Ábrela, toca la campanita de Notificaciones y aprueba el pago de UNIQUE. Tienes 10 minutos; cuando vuelvas, terminamos.
               </Text>
             )}
 
