@@ -23,6 +23,7 @@ type SubscribeResult = { ok: true; credits: number } | { ok: false; error: strin
 type CouponPreview =
   | { ok: true; tipo: "Créditos gratis"; creditos: number }
   | { ok: true; tipo: "Descuento"; descuentoPorcentaje: number; fechaInicio?: string }
+  | { ok: true; tipo: "Créditos con plan"; creditos: number }
   | { ok: false; error: string };
 
 type CouponState =
@@ -30,7 +31,8 @@ type CouponState =
   | { status: "loading" }
   | { status: "invalid"; error: string }
   | { status: "valid-descuento"; descuentoPorcentaje: number }
-  | { status: "valid-gratis"; creditos: number };
+  | { status: "valid-gratis"; creditos: number }
+  | { status: "valid-extra"; creditos: number };
 
 type RedeemFreeCouponResult = { ok: true; credits: number } | { ok: false; error: string };
 
@@ -109,6 +111,8 @@ export default function PlanCheckoutScreen() {
         setCoupon({ status: "invalid", error: result.error });
       } else if (result.tipo === "Créditos gratis") {
         setCoupon({ status: "valid-gratis", creditos: result.creditos });
+      } else if (result.tipo === "Créditos con plan") {
+        setCoupon({ status: "valid-extra", creditos: result.creditos });
       } else {
         setCoupon({ status: "valid-descuento", descuentoPorcentaje: result.descuentoPorcentaje });
       }
@@ -206,7 +210,8 @@ export default function PlanCheckoutScreen() {
         body: {
           planId: plan!.id,
           cardToken,
-          couponCode: coupon.status === "valid-descuento" ? couponInput.trim() : undefined,
+          couponCode:
+            coupon.status === "valid-descuento" || coupon.status === "valid-extra" ? couponInput.trim() : undefined,
           codigoReferido: referido.status === "valid" ? codigoReferidoInput.trim() : undefined,
         },
       });
@@ -302,6 +307,11 @@ export default function PlanCheckoutScreen() {
             {coupon.status === "valid-descuento" && (
               <Text style={styles.successTextSmall}>
                 Código aplicado — {coupon.descuentoPorcentaje}% de descuento en tu primer mes ✓
+              </Text>
+            )}
+            {coupon.status === "valid-extra" && (
+              <Text style={styles.successTextSmall}>
+                Código aplicado — te regalamos {coupon.creditos} créditos extra con tu primer plan 🎁
               </Text>
             )}
             {coupon.status === "valid-gratis" && (
