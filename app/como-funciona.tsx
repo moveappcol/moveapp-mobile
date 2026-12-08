@@ -13,7 +13,7 @@ const STEPS: Step[] = [
     title: "Elige tu plan de créditos",
     body: [
       "En UNIQUE no pagas por un solo gimnasio, pagas por un paquete de créditos mensual. Tienes tres planes — Starter, Balance o Volume — y eliges el que más se adapte a cuánto entrenas al mes.",
-      "Si en algún mes se te acaban los créditos de tu plan, puedes comprar créditos adicionales (top-ups) sin cambiar de plan, siempre que ya tengas una suscripción activa.",
+      `¿Se te acabaron los créditos del mes, o quieres probar una clase antes de elegir plan? Puedes comprar créditos sueltos a ${formatCOP(PRECIO_CREDITO_SUELTO)} cada uno (mínimo ${MINIMO_CREDITOS_SUELTOS}), con o sin plan — sin cambiar ni cancelar nada.`,
     ],
   },
   {
