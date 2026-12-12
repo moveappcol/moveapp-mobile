@@ -209,12 +209,14 @@ export default function ClassesByDayExplorer() {
                         {clase.fecha ? formatHora(clase.fecha) : "Hora por confirmar"}
                       </Text>
                     </View>
-                    <View style={styles.creditsBadge}>
-                      {precioEfectivo(clase) < clase.credits && (
-                        <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
-                      )}
-                      <Text style={styles.creditsBadgeText}>{precioEfectivo(clase)} créditos</Text>
-                    </View>
+                    {!clase.proximamente && (
+                      <View style={styles.creditsBadge}>
+                        {precioEfectivo(clase) < clase.credits && (
+                          <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
+                        )}
+                        <Text style={styles.creditsBadgeText}>{precioEfectivo(clase)} créditos</Text>
+                      </View>
+                    )}
                   </View>
                   {clase.descripcion && (
                     <Text style={styles.cardDescripcion} numberOfLines={2}>

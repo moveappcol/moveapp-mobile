@@ -569,7 +569,8 @@ export default function GymDetailScreen() {
                   ))}
                 </ScrollView>
               )}
-              {!clase.linkExterno && (
+              {/* "Próximamente": se anuncia sin precio todavía. */}
+              {!clase.linkExterno && !clase.proximamente && (
                 <Text style={styles.cardSubtitle}>
                   {precioEfectivo(clase) < clase.credits && (
                     <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
