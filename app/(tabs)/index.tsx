@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useFavorites } from "@/lib/favorites";
 import ClassesByDayExplorer from "@/components/ClassesByDayExplorer";
 import NavidadCard from "@/components/NavidadCard";
+import AvisoTemporadaNavidad from "@/components/AvisoTemporadaNavidad";
 import { esGimnasioDeExperiencias } from "@/lib/gyms";
 
 const CACHE_KEY = "gyms";
@@ -204,6 +205,8 @@ export default function GimnasiosScreen() {
           ? "Busca gimnasios cerca de ti y filtra por actividad"
           : "Mira qué clases hay cada día en toda la red"}
       </Text>
+
+      <AvisoTemporadaNavidad style={{ marginTop: 14 }} />
 
       <Link href="/prueba" asChild>
         <Pressable style={styles.trialBanner}>

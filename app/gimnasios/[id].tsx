@@ -21,6 +21,7 @@ import { BackButton } from "@/components/BackButton";
 import { Skeleton } from "@/components/Skeleton";
 import { useFavorites } from "@/lib/favorites";
 import { GymLocationCard } from "@/components/GymLocationCard";
+import AvisoTemporadaNavidad from "@/components/AvisoTemporadaNavidad";
 import { precioEfectivo, type Clase } from "@/lib/classes";
 import { DAY_KEY_FORMATTER, semanaActual, formatHora, formatFechaLarga, claseYaPaso } from "@/lib/dias";
 import { esGimnasioDeExperiencias } from "@/lib/gyms";
@@ -455,6 +456,8 @@ export default function GymDetailScreen() {
             <GymLocationCard lat={gym.lat} lng={gym.lng} name={gym.name} parqueaderos={parqueaderos} />
           </View>
         )}
+
+        <AvisoTemporadaNavidad style={{ marginTop: 20 }} />
 
         <Text style={styles.sectionTitle}>Clases disponibles</Text>
         <Text style={styles.limiteMensual}>
