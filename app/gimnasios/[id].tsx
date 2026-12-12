@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useFavorites } from "@/lib/favorites";
 import { GymLocationCard } from "@/components/GymLocationCard";
 import AvisoTemporadaNavidad from "@/components/AvisoTemporadaNavidad";
+import LetreroVacaciones, { cierreEnFecha, type CierreGimnasio } from "@/components/LetreroVacaciones";
 import { precioEfectivo, type Clase } from "@/lib/classes";
 import { DAY_KEY_FORMATTER, semanaActual, formatHora, formatFechaLarga, claseYaPaso } from "@/lib/dias";
 import { esGimnasioDeExperiencias } from "@/lib/gyms";
@@ -63,6 +64,8 @@ function PhotoViewer({
 type Gym = {
   id: string;
   name: string;
+  /** Vacaciones del gimnasio (ver LetreroVacaciones). */
+  cierres?: CierreGimnasio[];
   activities: string[];
   city: string;
   address: string;
@@ -468,7 +471,10 @@ export default function GymDetailScreen() {
           menos 24 horas de anticipación.
         </Text>
 
-        {classes.length === 0 && (
+        {classes.length === 0 && cierreEnFecha(gym.cierres, semana[0].key) && (
+          <LetreroVacaciones cierre={cierreEnFecha(gym.cierres, semana[0].key)!} />
+        )}
+        {classes.length === 0 && !cierreEnFecha(gym.cierres, semana[0].key) && (
           <Text style={styles.subtitle}>Este gimnasio todavía no tiene clases programadas.</Text>
         )}
 
@@ -513,7 +519,11 @@ export default function GymDetailScreen() {
           </View>
         )}
 
-        {classes.length > 0 && clasesDelDia.length === 0 && (
+        {classes.length > 0 && clasesDelDia.length === 0 && !modoPlano && cierreEnFecha(gym.cierres, diaActivo.key) && (
+          <LetreroVacaciones cierre={cierreEnFecha(gym.cierres, diaActivo.key)!} />
+        )}
+
+        {classes.length > 0 && clasesDelDia.length === 0 && !(!modoPlano && cierreEnFecha(gym.cierres, diaActivo.key)) && (
           <Text style={styles.subtitle}>
             {modoPlano ? "No hay próximas experiencias programadas." : "No hay clases programadas para este día."}
           </Text>
