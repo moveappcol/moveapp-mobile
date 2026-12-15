@@ -9,14 +9,16 @@ import {
   creditosCompraPlan,
 } from "@/lib/credits-pricing";
 import NavidadCard from "@/components/NavidadCard";
+import { PlanesAbajo, PlanesArriba } from "@/components/PlanesExplicados";
 
 export default function PlanesScreen() {
   const { cupon } = useLocalSearchParams<{ cupon?: string }>();
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <NavidadCard />
-      <Text style={styles.title}>Planes</Text>
-      <Text style={styles.subtitle}>Elige tu plan mensual de créditos.</Text>
+      <PlanesArriba />
+      <Text style={styles.title}>Elige tu plan</Text>
+      <Text style={styles.subtitle}>Planes mensuales de créditos. Cancelas cuando quieras.</Text>
 
       <View style={styles.trialCard}>
         <Text style={styles.trialTitle}>¿No estás seguro todavía?</Text>
@@ -81,6 +83,8 @@ export default function PlanesScreen() {
           </Pressable>
         </Link>
       </View>
+
+      <PlanesAbajo />
 
       <Text style={styles.disclaimer}>
         Puedes cancelar las clases hasta 24h antes sin costo. Para promover la diversidad de la

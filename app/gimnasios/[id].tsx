@@ -1,5 +1,5 @@
 import { useAuth } from "@clerk/expo";
-import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -192,6 +192,9 @@ export default function GymDetailScreen() {
   // reservar con él, marcado por defecto. No aplica a Experiencias.
   const [paseVence, setPaseVence] = useState<string | null>(null);
   const [sinPase, setSinPase] = useState<Record<string, boolean>>({});
+  // Créditos de quien tiene la sesión abierta: si no le alcanzan para una
+  // clase, ve "Comprar" de una vez en vez de reservar y recibir el error.
+  const [creditosUsuario, setCreditosUsuario] = useState<number | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   // Visor de las fotos de una Experiencia (cada evento tiene las suyas).
   const [claseViewer, setClaseViewer] = useState<{ photos: string[]; index: number } | null>(null);
@@ -337,6 +340,32 @@ export default function GymDetailScreen() {
     cargarPase();
   }, [cargarPase]);
 
+  // Al volver a esta pantalla (por ejemplo, después de comprar un plan) se
+  // vuelven a pedir los créditos para que el botón cambie a "Reservar".
+  useFocusEffect(
+    useCallback(() => {
+      if (!isLoaded || !isSignedIn) {
+        setCreditosUsuario(null);
+        return;
+      }
+      let vigente = true;
+      (async () => {
+        try {
+          const token = await getToken();
+          const res = await apiFetch<{ credits: number }>("/me/credits", token);
+          if (vigente) setCreditosUsuario(res.credits);
+        } catch {
+          // sin el dato se deja reservar normal; el servidor responde sin_creditos si toca
+          if (vigente) setCreditosUsuario(null);
+        }
+      })();
+      return () => {
+        vigente = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoaded, isSignedIn])
+  );
+
   async function reservar(claseId: string) {
     const usarPaseGratis = Boolean(paseVence) && !sinPase[claseId];
     setBookState((prev) => ({ ...prev, [claseId]: { loading: true, error: null, ok: false } }));
@@ -361,6 +390,7 @@ export default function GymDetailScreen() {
             remainingCredits: result.remainingCredits,
           },
         }));
+        if (typeof result.remainingCredits === "number") setCreditosUsuario(result.remainingCredits);
         load();
         if (usarPaseGratis) setPaseVence(null);
       } else {
@@ -848,6 +878,20 @@ export default function GymDetailScreen() {
                     </Pressable>
                   );
                 })()
+              ) : creditosUsuario !== null && !paseVence && creditosUsuario < precioEfectivo(clase) ? (
+                // Tiene cuenta pero no le alcanzan los créditos (sin plan o
+                // con el saldo bajo): "Comprar" de una vez.
+                <View>
+                  <Text style={styles.mutedText}>
+                    {creditosUsuario === 0
+                      ? `Esta clase cuesta ${precioEfectivo(clase)} créditos y no tienes créditos.`
+                      : `Esta clase cuesta ${precioEfectivo(clase)} créditos y tienes ${creditosUsuario}.`}
+                  </Text>
+                  <Pressable style={styles.button} onPress={() => router.push("/(tabs)/planes")}>
+                    <Text style={styles.buttonText}>Comprar</Text>
+                    <Text style={styles.buttonSubText}>Prueba de 1 semana, planes o créditos sueltos</Text>
+                  </Pressable>
+                </View>
               ) : (
                 <>
                   <Text style={styles.molestiasLabel}>
