@@ -1,6 +1,7 @@
-import { Link } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useAuth } from "@clerk/expo";
+import { Link, useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { apiFetch } from "@/lib/api";
 import { getCached, setCached } from "@/lib/cache";
 import { precioEfectivo, type Clase } from "@/lib/classes";
@@ -27,6 +28,8 @@ type ClasesPorDiaResponse = {
 
 type ScreenState = { loading: boolean; error: string | null; data: ClasesPorDiaResponse | null };
 
+type BookState = Record<string, { loading: boolean; error: string | null; ok: boolean }>;
+
 /** Equivalente móvil de ClassesByDayExplorer.tsx en la web — mismo criterio
  * de filtrado (clases sin cupo se esconden salvo que la persona ya las
  * tenga reservadas), incluido el filtro de rango de horario. */
@@ -42,19 +45,87 @@ export default function ClassesByDayExplorer() {
   const [actividadSeleccionada, setActividadSeleccionada] = useState<string | null>(null);
   const [rangoSeleccionado, setRangoSeleccionado] = useState<string | null>(null);
 
-  useEffect(() => {
-    apiFetch<ClasesPorDiaResponse>("/clases-por-dia")
-      .then((data) => {
-        setCached(CACHE_KEY, data);
-        setState({ loading: false, error: null, data });
-      })
-      .catch(() => {
-        if (!cached) {
-          setState({ loading: false, error: "No pudimos cargar las clases.", data: null });
+  const router = useRouter();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [bookState, setBookState] = useState<BookState>({});
+  // Créditos y pase gratis del challenge de quien tiene la sesión abierta:
+  // con eso cada clase muestra de una vez "Reservar" o "Comprar".
+  const [creditosUsuario, setCreditosUsuario] = useState<number | null>(null);
+  const [tienePase, setTienePase] = useState(false);
+
+  // Se recarga cada vez que se vuelve a la pantalla (por ejemplo después de
+  // comprar un plan o de cancelar una reserva). Con la sesión se manda el
+  // token para que el servidor marque las clases ya reservadas.
+  useFocusEffect(
+    useCallback(() => {
+      let vigente = true;
+      (async () => {
+        const token = isLoaded && isSignedIn ? await getToken().catch(() => null) : null;
+        apiFetch<ClasesPorDiaResponse>("/clases-por-dia", token)
+          .then((data) => {
+            if (!vigente) return;
+            setCached(CACHE_KEY, data);
+            setState({ loading: false, error: null, data });
+          })
+          .catch(() => {
+            if (vigente && !getCached(CACHE_KEY)) {
+              setState({ loading: false, error: "No pudimos cargar las clases.", data: null });
+            }
+          });
+        if (!token) {
+          setCreditosUsuario(null);
+          setTienePase(false);
+          return;
         }
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+        apiFetch<{ credits: number }>("/me/credits", token)
+          .then((res) => vigente && setCreditosUsuario(res.credits))
+          .catch(() => vigente && setCreditosUsuario(null));
+        apiFetch<{ disponible: boolean; pase?: { fechaVence: string } | null }>("/me/challenge", token)
+          .then((res) => vigente && setTienePase(Boolean(res.disponible && res.pase?.fechaVence)))
+          .catch(() => vigente && setTienePase(false));
+      })();
+      return () => {
+        vigente = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoaded, isSignedIn])
+  );
+
+  async function reservar(clase: Clase) {
+    if (!clase.gimnasioId) return;
+    const usarPaseGratis = tienePase;
+    setBookState((prev) => ({ ...prev, [clase.id]: { loading: true, error: null, ok: false } }));
+    try {
+      const token = await getToken();
+      const result = await apiFetch<{ ok: boolean; error?: string; remainingCredits?: number }>(
+        `/gimnasios/${clase.gimnasioId}/reservar`,
+        token,
+        { method: "POST", body: { claseId: clase.id, usarPaseGratis } }
+      );
+      if (!result.ok) throw new Error(result.error ?? "No pudimos reservar.");
+      setBookState((prev) => ({ ...prev, [clase.id]: { loading: false, error: null, ok: true } }));
+      if (typeof result.remainingCredits === "number") setCreditosUsuario(result.remainingCredits);
+      if (usarPaseGratis) setTienePase(false);
+    } catch (err) {
+      setBookState((prev) => ({
+        ...prev,
+        [clase.id]: { loading: false, error: err instanceof Error ? err.message : "No pudimos reservar.", ok: false },
+      }));
+    }
+  }
+
+  function confirmarReserva(clase: Clase, gymName: string) {
+    Alert.alert(
+      "¿Quieres confirmar tu reserva?",
+      tienePase
+        ? `Vas a reservar "${clase.name}" en ${gymName} a las ${clase.fecha ? formatHora(clase.fecha) : ""} con tu clase gratis del challenge 🎁 — no se descuentan créditos.`
+        : `Vas a reservar "${clase.name}" en ${gymName} a las ${clase.fecha ? formatHora(clase.fecha) : ""} por ${precioEfectivo(clase)} créditos.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Confirmar", onPress: () => reservar(clase) },
+      ]
+    );
+  }
 
   const gymsById = useMemo(() => {
     const map: Record<string, GymInfo> = {};
@@ -193,58 +264,121 @@ export default function ClassesByDayExplorer() {
         ) : (
           clasesDelDia.map((clase) => {
             const gym = clase.gimnasioId ? gymsById[clase.gimnasioId] : undefined;
-            const yaReservada = reservedSet.has(clase.id);
+            const book = bookState[clase.id];
+            const yaReservada = reservedSet.has(clase.id) || Boolean(book?.ok);
+            const gymName = (gym?.name ?? "el gimnasio").trim();
+            const verClase = () =>
+              router.push({ pathname: "/gimnasios/[id]", params: { id: clase.gimnasioId ?? "", clase: clase.id } });
+            const sinCreditos =
+              creditosUsuario !== null && !tienePase && creditosUsuario < precioEfectivo(clase);
             return (
-              <Link
-                key={clase.id}
-                href={{ pathname: "/gimnasios/[id]", params: { id: clase.gimnasioId ?? "", clase: clase.id } }}
-                asChild
-              >
-                <Pressable style={styles.cardConFoto}>
-                  {gym?.photoUrl ? (
-                    <Image source={{ uri: gym.photoUrl }} style={styles.cardThumb} />
-                  ) : (
-                    <View style={[styles.cardThumb, styles.cardThumbVacio]}>
-                      <Text style={styles.cardThumbLetra}>{(gym?.name ?? "U").trim().charAt(0)}</Text>
-                    </View>
-                  )}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.cardGym}>{gym?.name ?? "Gimnasio"}</Text>
-                  <View style={styles.cardHeaderRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardTitle}>{clase.name}</Text>
-                      <Text style={styles.cardSubtitle}>
-                        {clase.fecha ? formatHora(clase.fecha) : "Hora por confirmar"}
-                      </Text>
-                    </View>
-                    {!clase.proximamente && (
-                      <View style={styles.creditsBadge}>
-                        {precioEfectivo(clase) < clase.credits && (
-                          <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
-                        )}
-                        <Text style={styles.creditsBadgeText}>{precioEfectivo(clase)} créditos</Text>
+              <View key={clase.id} style={styles.card}>
+                <Link
+                  href={{ pathname: "/gimnasios/[id]", params: { id: clase.gimnasioId ?? "", clase: clase.id } }}
+                  asChild
+                >
+                  <Pressable style={styles.cardConFoto}>
+                    {gym?.photoUrl ? (
+                      <Image source={{ uri: gym.photoUrl }} style={styles.cardThumb} />
+                    ) : (
+                      <View style={[styles.cardThumb, styles.cardThumbVacio]}>
+                        <Text style={styles.cardThumbLetra}>{gymName.charAt(0)}</Text>
                       </View>
                     )}
-                  </View>
-                  {clase.descripcion && (
-                    <Text style={styles.cardDescripcion} numberOfLines={2}>
-                      {clase.descripcion}
-                    </Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.cardGym}>{gymName} ›</Text>
+                      <View style={styles.cardHeaderRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.cardTitle}>{clase.name}</Text>
+                          <Text style={styles.cardSubtitle}>
+                            {clase.fecha ? formatHora(clase.fecha) : "Hora por confirmar"}
+                          </Text>
+                        </View>
+                        {!clase.proximamente && !clase.linkExterno && (
+                          <View style={styles.creditsBadge}>
+                            {precioEfectivo(clase) < clase.credits && (
+                              <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
+                            )}
+                            <Text style={styles.creditsBadgeText}>{precioEfectivo(clase)} créditos</Text>
+                          </View>
+                        )}
+                      </View>
+                      {clase.descripcion && (
+                        <Text style={styles.cardDescripcion} numberOfLines={2}>
+                          {clase.descripcion}
+                        </Text>
+                      )}
+                      {!yaReservada && !clase.proximamente && clase.cuposDisponibles <= 2 && (
+                        <Text style={styles.cardStatus}>
+                          {clase.cuposDisponibles === 1 ? "Último cupo disponible" : "Últimos 2 cupos disponibles"}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                </Link>
+
+                <View style={styles.accion}>
+                  {yaReservada ? (
+                    <View style={styles.reservadaRow}>
+                      <Text style={styles.reservadaText}>✓ Reservada</Text>
+                      <Pressable hitSlop={8} onPress={() => router.push("/(tabs)/reservas")}>
+                        <Text style={styles.linkText}>Ver mis reservas</Text>
+                      </Pressable>
+                    </View>
+                  ) : clase.linkExterno ? (
+                    <Pressable style={styles.botonReservar} onPress={() => Linking.openURL(clase.linkExterno!)}>
+                      <Text style={styles.botonReservarText}>Reservar en la página del aliado ↗</Text>
+                    </Pressable>
+                  ) : clase.proximamente ? (
+                    <Pressable style={styles.botonSecundario} onPress={verClase}>
+                      <Text style={styles.botonSecundarioText}>Próximamente · Avísame</Text>
+                    </Pressable>
+                  ) : !isLoaded ? null : !isSignedIn ? (
+                    <Pressable style={styles.botonReservar} onPress={verClase}>
+                      <Text style={styles.botonReservarText}>Reservar</Text>
+                    </Pressable>
+                  ) : sinCreditos ? (
+                    <View>
+                      <Text style={styles.accionNota}>
+                        {creditosUsuario === 0
+                          ? "No tienes créditos para esta clase."
+                          : `Tienes ${creditosUsuario} créditos y esta clase cuesta ${precioEfectivo(clase)}.`}
+                      </Text>
+                      <Pressable style={styles.botonReservar} onPress={() => router.push("/(tabs)/planes")}>
+                        <Text style={styles.botonReservarText}>Comprar créditos</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={styles.botonReservar}
+                      disabled={book?.loading}
+                      onPress={() => confirmarReserva(clase, gymName)}
+                    >
+                      {book?.loading ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={styles.botonReservarText}>
+                          {tienePase ? "Reservar gratis 🎁" : `Reservar · ${precioEfectivo(clase)} créditos`}
+                        </Text>
+                      )}
+                    </Pressable>
                   )}
-                  <Text style={styles.cardStatus}>
-                    {yaReservada
-                      ? "Ya reservaste esta clase"
-                      : clase.proximamente
-                        ? "Próximamente"
-                        : clase.cuposDisponibles <= 2
-                          ? clase.cuposDisponibles === 1
-                            ? "Último cupo disponible"
-                            : "Últimos 2 cupos disponibles"
-                          : "Cupos disponibles"}
-                  </Text>
-                  </View>
-                </Pressable>
-              </Link>
+                  {book?.error && (
+                    <View style={{ marginTop: 8 }}>
+                      <Text style={styles.errorText}>{book.error}</Text>
+                      {/perfil/i.test(book.error) ? (
+                        <Pressable hitSlop={8} onPress={() => router.push("/completar-perfil")}>
+                          <Text style={styles.linkText}>Completar perfil</Text>
+                        </Pressable>
+                      ) : /créditos/i.test(book.error) ? (
+                        <Pressable hitSlop={8} onPress={() => router.push("/(tabs)/planes")}>
+                          <Text style={styles.linkText}>Comprar créditos</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )}
+                </View>
+              </View>
             );
           })
         )}
@@ -295,7 +429,28 @@ const styles = StyleSheet.create({
   rangoChipTextActive: { color: "#fff" },
   list: { marginTop: 16, gap: 12 },
   empty: { fontSize: 13, color: "#06300999" },
-  cardConFoto: { borderWidth: 1, borderColor: "#06300922", borderRadius: 18, padding: 16, flexDirection: "row", gap: 12 },
+  card: { borderWidth: 1, borderColor: "#06300922", borderRadius: 18, padding: 16 },
+  cardConFoto: { flexDirection: "row", gap: 12 },
+  accion: { marginTop: 14 },
+  accionNota: { fontSize: 12, color: "#063009b3", marginBottom: 8 },
+  botonReservar: {
+    backgroundColor: "#ff4f3f",
+    borderRadius: 999,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  botonReservarText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  botonSecundario: {
+    borderWidth: 1,
+    borderColor: "#06300933",
+    borderRadius: 999,
+    paddingVertical: 11,
+    alignItems: "center",
+  },
+  botonSecundarioText: { color: "#063009", fontSize: 13, fontWeight: "700" },
+  reservadaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  reservadaText: { color: "#063009", fontSize: 14, fontWeight: "800" },
+  linkText: { color: "#ff4f3f", fontSize: 13, fontWeight: "700", marginTop: 4 },
   cardThumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: "#06300911" },
   cardThumbVacio: { alignItems: "center", justifyContent: "center" },
   cardThumbLetra: { fontSize: 18, fontWeight: "800", color: "#06300966" },
@@ -319,5 +474,5 @@ const styles = StyleSheet.create({
   creditsBadgeText: { color: "#ff4f3f", fontSize: 11, fontWeight: "700" },
   creditsStrikethrough: { color: "#06300966", fontSize: 11, textDecorationLine: "line-through" },
   cardDescripcion: { fontSize: 12, color: "#063009b3", marginTop: 8 },
-  cardStatus: { fontSize: 12, fontWeight: "600", color: "#063009b3", marginTop: 10 },
+  cardStatus: { fontSize: 12, fontWeight: "700", color: "#ff4f3f", marginTop: 8 },
 });

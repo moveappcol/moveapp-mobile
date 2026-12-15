@@ -166,7 +166,7 @@ export default function GimnasiosScreen() {
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.wordmark}>UNIQUE</Text>
-        <Text style={styles.title}>Gimnasios afiliados</Text>
+        <Text style={styles.title}>Reservar</Text>
         <View style={styles.list}>
           <GymCardSkeleton />
           <GymCardSkeleton />
@@ -199,24 +199,12 @@ export default function GimnasiosScreen() {
   const topHeader = (
     <>
       <Text style={styles.wordmark}>UNIQUE</Text>
-      <Text style={styles.title}>Gimnasios afiliados</Text>
+      <Text style={styles.title}>Reservar</Text>
       <Text style={styles.subtitle}>
         {modo === "gimnasio"
-          ? "Busca gimnasios cerca de ti y filtra por actividad"
-          : "Mira qué clases hay cada día en toda la red"}
+          ? "Elige un gimnasio y reserva tu clase, o mira todas las clases por día"
+          : "Elige el día y reserva aquí mismo"}
       </Text>
-
-      <AvisoTemporadaNavidad style={{ marginTop: 14 }} />
-
-      <Link href="/prueba" asChild>
-        <Pressable style={styles.trialBanner}>
-          <Text style={styles.trialBannerBadge}>NUEVO</Text>
-          <Text style={styles.trialBannerTitle}>Prueba UNIQUE · 1 semana</Text>
-          <Text style={styles.trialBannerBody}>
-            16 créditos por $69.000 — empieza hoy mismo
-          </Text>
-        </Pressable>
-      </Link>
 
       <View style={styles.modeToggle}>
         <Pressable
@@ -224,7 +212,7 @@ export default function GimnasiosScreen() {
           style={[styles.modeButton, modo === "gimnasio" && styles.modeButtonActive]}
         >
           <Text style={[styles.modeButtonText, modo === "gimnasio" && styles.modeButtonTextActive]}>
-            Por gimnasio
+            Gimnasios
           </Text>
         </Pressable>
         <Pressable
@@ -232,17 +220,35 @@ export default function GimnasiosScreen() {
           style={[styles.modeButton, modo === "dia" && styles.modeButtonActive]}
         >
           <Text style={[styles.modeButtonText, modo === "dia" && styles.modeButtonTextActive]}>
-            Por día
+            Clases por día
           </Text>
         </Pressable>
       </View>
 
-      {experienciasGym && (
-        <Link href={`/gimnasios/${experienciasGym.id}`} asChild>
-          <Pressable style={styles.experienciasBanner}>
-            <Text style={styles.experienciasBannerText}>✨ Ver Experiencias UNIQUE</Text>
-          </Pressable>
-        </Link>
+      <AvisoTemporadaNavidad style={{ marginTop: 14 }} />
+
+      {/* En "Clases por día" las clases van justo debajo del selector, sin
+          banners de por medio. */}
+      {modo === "gimnasio" && (
+        <>
+          <Link href="/prueba" asChild>
+            <Pressable style={styles.trialBanner}>
+              <Text style={styles.trialBannerBadge}>NUEVO</Text>
+              <Text style={styles.trialBannerTitle}>Prueba UNIQUE · 1 semana</Text>
+              <Text style={styles.trialBannerBody}>
+                16 créditos por $69.000 — empieza hoy mismo
+              </Text>
+            </Pressable>
+          </Link>
+
+          {experienciasGym && (
+            <Link href={`/gimnasios/${experienciasGym.id}`} asChild>
+              <Pressable style={styles.experienciasBanner}>
+                <Text style={styles.experienciasBannerText}>✨ Ver Experiencias UNIQUE</Text>
+              </Pressable>
+            </Link>
+          )}
+        </>
       )}
     </>
   );
@@ -388,6 +394,9 @@ export default function GimnasiosScreen() {
                       <Text style={styles.generoBadgeText}>{generoLabel}</Text>
                     </View>
                   )}
+                  <Text style={styles.cardCta}>
+                    {esExperiencia ? "Ver experiencias y reservar →" : "Ver clases y reservar →"}
+                  </Text>
                 </View>
               </Pressable>
             </Link>
@@ -408,7 +417,7 @@ const styles = StyleSheet.create({
   errorText: { color: "#ff4f3f", fontSize: 15 },
   comingSoon: { fontSize: 24, fontWeight: "800", color: "#ff4f3f", textTransform: "uppercase" },
   wordmark: { fontSize: 15, fontWeight: "700", color: "#063009" },
-  title: { fontSize: 20, fontWeight: "800", color: "#063009", marginTop: 10 },
+  title: { fontSize: 30, fontWeight: "900", color: "#063009", marginTop: 10, textTransform: "uppercase", letterSpacing: 0.5 },
   subtitle: { fontSize: 13, color: "#06300999", marginTop: 4 },
   trialBanner: {
     marginTop: 16,
@@ -434,17 +443,17 @@ const styles = StyleSheet.create({
   trialBannerBody: { fontSize: 13, color: "#ffffffbf", marginTop: 4 },
   modeToggle: {
     flexDirection: "row",
-    alignSelf: "flex-start",
     borderWidth: 1,
     borderColor: "#06300922",
     borderRadius: 999,
     padding: 3,
     marginTop: 14,
   },
-  modeButton: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
+  modeButton: { flex: 1, alignItems: "center", borderRadius: 999, paddingVertical: 10 },
   modeButtonActive: { backgroundColor: "#063009" },
-  modeButtonText: { fontSize: 12, fontWeight: "700", color: "#06300999" },
+  modeButtonText: { fontSize: 14, fontWeight: "800", color: "#06300999" },
   modeButtonTextActive: { color: "#fff" },
+  cardCta: { fontSize: 13, fontWeight: "800", color: "#ff4f3f", marginTop: 10 },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",

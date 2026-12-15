@@ -144,7 +144,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Gimnasios",
+          title: "Reservar",
           tabBarIcon: ({ color }) => <TabIcon name="gimnasios" color={color} />,
           headerLeft: () => <CreditsBadge credits={credits} />,
           // Acceso directo a "Cómo funciona" desde la primera pantalla que ve
