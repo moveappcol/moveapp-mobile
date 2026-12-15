@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { apiFetch } from "@/lib/api";
 import { getCached, setCached } from "@/lib/cache";
 import { precioEfectivo, type Clase } from "@/lib/classes";
@@ -16,7 +16,7 @@ import {
 
 const CACHE_KEY = "clasesPorDia";
 
-type GymInfo = { id: string; name: string; activities: string[] };
+type GymInfo = { id: string; name: string; activities: string[]; photoUrl?: string | null };
 
 type ClasesPorDiaResponse = {
   comingSoon: boolean;
@@ -200,7 +200,15 @@ export default function ClassesByDayExplorer() {
                 href={{ pathname: "/gimnasios/[id]", params: { id: clase.gimnasioId ?? "", clase: clase.id } }}
                 asChild
               >
-                <Pressable style={styles.card}>
+                <Pressable style={styles.cardConFoto}>
+                  {gym?.photoUrl ? (
+                    <Image source={{ uri: gym.photoUrl }} style={styles.cardThumb} />
+                  ) : (
+                    <View style={[styles.cardThumb, styles.cardThumbVacio]}>
+                      <Text style={styles.cardThumbLetra}>{(gym?.name ?? "U").trim().charAt(0)}</Text>
+                    </View>
+                  )}
+                  <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.cardGym}>{gym?.name ?? "Gimnasio"}</Text>
                   <View style={styles.cardHeaderRow}>
                     <View style={{ flex: 1 }}>
@@ -234,6 +242,7 @@ export default function ClassesByDayExplorer() {
                             : "Últimos 2 cupos disponibles"
                           : "Cupos disponibles"}
                   </Text>
+                  </View>
                 </Pressable>
               </Link>
             );
@@ -286,7 +295,10 @@ const styles = StyleSheet.create({
   rangoChipTextActive: { color: "#fff" },
   list: { marginTop: 16, gap: 12 },
   empty: { fontSize: 13, color: "#06300999" },
-  card: { borderWidth: 1, borderColor: "#06300922", borderRadius: 18, padding: 16 },
+  cardConFoto: { borderWidth: 1, borderColor: "#06300922", borderRadius: 18, padding: 16, flexDirection: "row", gap: 12 },
+  cardThumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: "#06300911" },
+  cardThumbVacio: { alignItems: "center", justifyContent: "center" },
+  cardThumbLetra: { fontSize: 18, fontWeight: "800", color: "#06300966" },
   cardGym: {
     fontSize: 11,
     fontWeight: "700",

@@ -353,7 +353,7 @@ export default function GimnasiosScreen() {
           return (
             <Link key={gym.id} href={`/gimnasios/${gym.id}`} asChild>
               <Pressable
-                style={[styles.card, esExperiencia && styles.cardExperiencia]}
+                style={StyleSheet.flatten([styles.card, esExperiencia && styles.cardExperiencia])}
                 onPressIn={() => prefetchGym(gym.id)}
               >
                 <View style={[styles.photoWrap, esExperiencia && styles.photoWrapExperiencia]}>

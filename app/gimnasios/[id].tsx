@@ -23,6 +23,7 @@ import { useFavorites } from "@/lib/favorites";
 import { GymLocationCard } from "@/components/GymLocationCard";
 import AvisoTemporadaNavidad from "@/components/AvisoTemporadaNavidad";
 import LetreroVacaciones, { cierreEnFecha, type CierreGimnasio } from "@/components/LetreroVacaciones";
+import { PrimeraClase, Calificacion, ProximaClase, BarraComprar, proximaClaseConCupo, type CalificacionGimnasio } from "@/components/GymHighlights";
 import { precioEfectivo, type Clase } from "@/lib/classes";
 import { DAY_KEY_FORMATTER, semanaActual, formatHora, formatFechaLarga, claseYaPaso } from "@/lib/dias";
 import { esGimnasioDeExperiencias } from "@/lib/gyms";
@@ -61,6 +62,9 @@ function PhotoViewer({
   );
 }
 
+const HERO_W = Math.round(SCREEN_WIDTH * 0.82);
+const HERO_FULL_W = SCREEN_WIDTH - 32;
+
 type Gym = {
   id: string;
   name: string;
@@ -71,6 +75,7 @@ type Gym = {
   address: string;
   lat: number | null;
   lng: number | null;
+  photoUrl?: string | null;
   photoDetailUrls: string[];
   photoDetailFullUrls: string[];
   genero: "todos" | "solo_mujeres" | "solo_hombres";
@@ -143,6 +148,8 @@ type GymDetailResponse = {
   reservedClaseIds?: string[];
   reservasAbiertas: boolean;
   reservasAbrenLabel: string;
+  calificacion?: CalificacionGimnasio | null;
+  calificacionRed?: { promedio: number; cantidad: number } | null;
 };
 
 type ScreenState = { loading: boolean; error: string | null; data: GymDetailResponse | null };
@@ -416,6 +423,15 @@ export default function GymDetailScreen() {
         (c) =>
           c.fecha && DAY_KEY_FORMATTER.format(new Date(c.fecha)) === diaActivo.key && !claseYaPaso(c.fecha)
       );
+  const proxima = modoPlano ? null : proximaClaseConCupo(classes, gym.bookingCutoffMinutes);
+  const pasadas = modoPlano
+    ? classes
+        .filter((c) => c.fecha && claseYaPaso(c.fecha) && (c.fotos?.length ?? 0) > 0)
+        .sort((a, b) => (b.fecha as string).localeCompare(a.fecha as string))
+    : [];
+  const fotosHero = [...new Set([gym.photoUrl, ...gym.photoDetailUrls].filter((u): u is string => Boolean(u)))];
+  const fotosHeroFull = gym.photoUrl ? [gym.photoUrl, ...gym.photoDetailFullUrls] : gym.photoDetailFullUrls;
+  const mostrarBarra = isLoaded && !isSignedIn;
   const generoLabel =
     gym.genero === "solo_mujeres"
       ? "Gimnasio exclusivo para mujeres"
@@ -428,15 +444,21 @@ export default function GymDetailScreen() {
       <Stack.Screen
         options={{ headerShown: true, title: gym.name.trim(), headerLeft: () => <BackButton /> }}
       />
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
-        {gym.photoDetailUrls.length > 0 && (
-          <View style={styles.photoRow}>
-            {gym.photoDetailUrls.map((url, index) => (
-              <Pressable key={url} style={styles.photoPressable} onPress={() => setViewerIndex(index)}>
-                <Image source={{ uri: url }} style={styles.photo} />
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.container, mostrarBarra && { paddingBottom: 120 }]}>
+        {fotosHero.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={fotosHero.length > 1 ? HERO_W + 10 : undefined}
+            decelerationRate="fast"
+            style={styles.heroScroll}
+          >
+            {fotosHero.map((url, index) => (
+              <Pressable key={url} onPress={() => setClaseViewer({ photos: fotosHeroFull, index })}>
+                <Image source={{ uri: url }} style={[styles.heroFoto, fotosHero.length === 1 && { width: HERO_FULL_W }]} />
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         )}
 
         {generoLabel && (
@@ -453,6 +475,29 @@ export default function GymDetailScreen() {
         </View>
         <Text style={styles.subtitle}>{gym.activities.join(", ")}</Text>
         <Text style={styles.subtitle}>{gym.address}</Text>
+        {state.data.calificacion ? (
+          <Calificacion promedio={state.data.calificacion.promedio} comentario={state.data.calificacion.comentarios[0]} />
+        ) : state.data.calificacionRed && !modoPlano ? (
+          <Calificacion promedio={state.data.calificacionRed.promedio} deLaRed />
+        ) : null}
+        {proxima && (
+          <ProximaClase
+            clase={proxima}
+            onPress={() => {
+              setDiaSeleccionado(DAY_KEY_FORMATTER.format(new Date(proxima.fecha as string)));
+              setScrolledToTarget(false);
+              router.setParams({ clase: proxima.id });
+            }}
+          />
+        )}
+        {!modoPlano && (
+          <PrimeraClase
+            ropaCalzado={gym.ropaCalzado}
+            nivelRecomendado={gym.nivelRecomendado}
+            puntualidad={gym.puntualidad}
+            classes={classes}
+          />
+        )}
 
         {gym.lat !== null && gym.lng !== null && (
           <View style={styles.locationCardWrap}>
@@ -544,6 +589,22 @@ export default function GymDetailScreen() {
                 setScrolledToTarget(true);
               }}
             >
+              {modoPlano && (clase.fotos?.length ?? 0) > 0 && (
+                <Pressable
+                  onPress={() =>
+                    setClaseViewer({ photos: clase.fotosFull?.length ? clase.fotosFull : clase.fotos!, index: 0 })
+                  }
+                >
+                  <Image source={{ uri: clase.fotos![0] }} style={styles.eventoFoto} />
+                  {clase.fecha && (
+                    <View style={styles.eventoFecha}>
+                      <Text style={styles.eventoFechaText}>
+                        {formatFechaLarga(clase.fecha).charAt(0).toUpperCase() + formatFechaLarga(clase.fecha).slice(1)}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              )}
               <Text style={styles.cardTitle}>{clase.name}</Text>
               <Text style={styles.cardSubtitle}>
                 {clase.fecha
@@ -555,9 +616,21 @@ export default function GymDetailScreen() {
               {clase.descripcion && (
                 <Text style={styles.cardDescripcion}>{clase.descripcion}</Text>
               )}
-              {modoPlano && (clase.fotos?.length ?? 0) > 0 && (
+              {modoPlano && (
+                <View style={styles.eventoBadges}>
+                  {!clase.linkExterno && (
+                    <Text style={styles.badgeIncluida}>Incluida con tu plan</Text>
+                  )}
+                  {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
+                    <Text style={styles.badgeCupos}>Quedan {clase.cuposDisponibles} cupos</Text>
+                  )}
+                </View>
+              )}
+              {modoPlano && (clase.fotos?.length ?? 0) > 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.claseFotos}>
-                  {clase.fotos!.map((url, index) => (
+                  {clase.fotos!.slice(1).map((url, i) => {
+                    const index = i + 1;
+                    return (
                     <Pressable
                       key={url}
                       onPress={() =>
@@ -566,7 +639,8 @@ export default function GymDetailScreen() {
                     >
                       <Image source={{ uri: url }} style={styles.claseFoto} />
                     </Pressable>
-                  ))}
+                    );
+                  })}
                 </ScrollView>
               )}
               {/* "Próximamente": se anuncia sin precio todavía. */}
@@ -593,6 +667,12 @@ export default function GymDetailScreen() {
                   onPress={() => router.push("/completar-perfil")}
                 >
                   <Text style={styles.buttonOutlineText}>Completar perfil</Text>
+                </Pressable>
+              )}
+              {book?.code === "sin_creditos" && (
+                <Pressable style={styles.button} onPress={() => router.push("/(tabs)/planes")}>
+                  <Text style={styles.buttonText}>Comprar</Text>
+                  <Text style={styles.buttonSubText}>Prueba de 1 semana, planes o créditos sueltos</Text>
                 </Pressable>
               )}
               {book?.code === "experiencia_requiere_plan" && (
@@ -654,16 +734,36 @@ export default function GymDetailScreen() {
                 <Text style={styles.mutedText}>Todavía no tiene fecha confirmada.</Text>
               ) : !clase.proximamente && !sinCupos && isBookingClosed(clase.fecha, gym.bookingCutoffMinutes) ? (
                 <Text style={styles.mutedText}>Las reservas para esta clase ya cerraron.</Text>
-              ) : !isLoaded ? null : !isSignedIn ? (
-                <Link href="/sign-in" asChild>
-                  <Pressable style={styles.button}>
-                    <Text style={styles.buttonText}>
-                      {clase.proximamente
-                        ? "Inicia sesión para unirte a la lista"
-                        : "Inicia sesión para reservar"}
-                    </Text>
+              ) : !isLoaded ? null : !isSignedIn && clase.proximamente ? (
+                <View>
+                  <Pressable style={[styles.button, styles.buttonGreen]} onPress={() => router.push("/sign-up")}>
+                    <Text style={styles.buttonText}>Avísame</Text>
+                    <Text style={styles.buttonSubText}>Crea tu cuenta y te avisamos apenas abra</Text>
                   </Pressable>
-                </Link>
+                  <Link href="/sign-in" asChild>
+                    <Pressable hitSlop={8}>
+                      <Text style={styles.yaTienesCuenta}>
+                        ¿Ya tienes cuenta? <Text style={styles.yaTienesCuentaLink}>Inicia sesión</Text>
+                      </Text>
+                    </Pressable>
+                  </Link>
+                </View>
+              ) : !isSignedIn ? (
+                // Quien no tiene cuenta: "Comprar" lleva a Planes (prueba, planes
+                // y créditos sueltos), en vez de un "Inicia sesión" sin salida.
+                <View>
+                  <Pressable style={styles.button} onPress={() => router.push("/(tabs)/planes")}>
+                    <Text style={styles.buttonText}>Comprar</Text>
+                    <Text style={styles.buttonSubText}>Prueba de 1 semana, planes o créditos sueltos</Text>
+                  </Pressable>
+                  <Link href="/sign-in" asChild>
+                    <Pressable hitSlop={8}>
+                      <Text style={styles.yaTienesCuenta}>
+                        ¿Ya tienes cuenta? <Text style={styles.yaTienesCuentaLink}>Inicia sesión</Text>
+                      </Text>
+                    </Pressable>
+                  </Link>
+                </View>
               ) : clase.proximamente ? (
                 (() => {
                   const waitlist = waitlistState[clase.id];
@@ -804,6 +904,30 @@ export default function GymDetailScreen() {
           );
         })}
 
+        {pasadas.length > 0 && (
+          <View style={{ marginTop: 28 }}>
+            <Text style={styles.sectionTitle}>Así se vivieron</Text>
+            <Text style={styles.limiteMensual}>Experiencias pasadas de la comunidad UNIQUE.</Text>
+            {pasadas.map((c) => (
+              <View key={c.id} style={{ marginTop: 14 }}>
+                <Text style={styles.cardTitle}>
+                  {c.name} <Text style={styles.cardSubtitle}>{formatFechaLarga(c.fecha as string)}</Text>
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.claseFotos}>
+                  {c.fotos!.map((url, index) => (
+                    <Pressable
+                      key={url}
+                      onPress={() => setClaseViewer({ photos: c.fotosFull?.length ? c.fotosFull : c.fotos!, index })}
+                    >
+                      <Image source={{ uri: url }} style={styles.pasadaFoto} />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ))}
+          </View>
+        )}
+
         <View style={styles.accordionList}>
           <InfoAccordion title="Descripción" text={gym.description} />
           <InfoAccordion title="Puntualidad" text={gym.puntualidad} />
@@ -817,6 +941,8 @@ export default function GymDetailScreen() {
           <InfoAccordion title="Recomendaciones" text={gym.recomendaciones} />
         </View>
       </ScrollView>
+
+      {mostrarBarra && <BarraComprar onPress={() => router.push("/(tabs)/planes")} />}
 
       {viewerIndex !== null && (
         <PhotoViewer
@@ -854,6 +980,16 @@ const styles = StyleSheet.create({
   paseVence: { color: "#06300999", fontSize: 12, fontWeight: "500" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   container: { padding: 16 },
+  heroScroll: { marginHorizontal: -16, paddingLeft: 16, marginBottom: 14 },
+  heroFoto: { width: HERO_W, aspectRatio: 4 / 3, borderRadius: 22, marginRight: 10, backgroundColor: "#06300911" },
+  eventoFoto: { width: "100%", aspectRatio: 16 / 10, borderRadius: 14, marginBottom: 12, backgroundColor: "#06300911" },
+  eventoFecha: { position: "absolute", left: 10, top: 10, backgroundColor: "#fff", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  eventoFechaText: { fontSize: 12, fontWeight: "800", color: "#063009" },
+  eventoBadges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
+  badgeIncluida: { backgroundColor: "#D4FF3F", color: "#063009", fontSize: 11, fontWeight: "800", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
+  badgeCupos: { backgroundColor: "#0630090d", color: "#063009", fontSize: 11, fontWeight: "700", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
+  pasadaFoto: { width: 150, height: 150, borderRadius: 14, marginRight: 8, backgroundColor: "#06300911" },
+  buttonGreen: { backgroundColor: "#063009" },
   photoRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
   viewerBackdrop: { flex: 1, backgroundColor: "#000000ee", justifyContent: "center" },
   viewerClose: {
@@ -971,6 +1107,9 @@ const styles = StyleSheet.create({
     color: "#063009",
     textAlignVertical: "top",
   },
+  buttonSubText: { color: "#ffffffd9", fontSize: 12, marginTop: 2, textAlign: "center" },
+  yaTienesCuenta: { fontSize: 12, color: "#06300999", marginTop: 8, textAlign: "center" },
+  yaTienesCuentaLink: { color: "#ff4f3f", fontWeight: "700" },
   errorText: { color: "#ff4f3f", fontSize: 13, marginTop: 8 },
   mutedText: { color: "#06300980", fontSize: 13, marginTop: 8 },
   successText: { color: "#0a8a3f", fontSize: 13, marginTop: 8, fontWeight: "700" },
