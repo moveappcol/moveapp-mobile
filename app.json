@@ -15,7 +15,7 @@
       }
     },
     "android": {
-      "package": "co.uniqueappcol.app",
+      "package": "com.uniqueappcol.app",
       "adaptiveIcon": {
         "backgroundColor": "#FF4F3F",
         "foregroundImage": "./assets/android-icon-foreground.png",
