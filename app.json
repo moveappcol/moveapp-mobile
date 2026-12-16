@@ -3,7 +3,7 @@
     "name": "UNIQUE",
     "slug": "unique-app",
     "scheme": "uniqueapp",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -72,7 +72,13 @@
           "userTrackingPermission": "Usamos este dato para medir qué tan bien están funcionando nuestros anuncios."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "UNIQUE usa Face ID para que entres a tu cuenta sin escribir tu contraseña."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -84,7 +90,7 @@
       }
     },
     "owner": "uniqueappcol",
-    "runtimeVersion": "1.0.3",
+    "runtimeVersion": "1.0.5",
     "updates": {
       "url": "https://u.expo.dev/fe5b463e-324e-49b0-acf9-fbd2cd6aab27"
     }

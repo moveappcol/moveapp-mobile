@@ -1,4 +1,5 @@
 import { useAuth, useUser } from "@clerk/expo";
+import { useLocalCredentials } from "@clerk/expo/local-credentials";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -74,6 +75,8 @@ function GuestView() {
 
 function SignedInView() {
   const { getToken, signOut } = useAuth();
+  const { hasCredentials, clearCredentials, biometricType } = useLocalCredentials();
+  const nombreBiometria = biometricType === "face-recognition" ? "Face ID" : "la huella";
   const { user } = useUser();
   const cached = getCached<{
     credits: CreditsResponse;
@@ -190,6 +193,7 @@ function SignedInView() {
     try {
       const token = await getToken();
       await apiFetch("/me/eliminar-cuenta", token, { method: "POST" });
+      await clearCredentials().catch(() => {});
       await signOut();
     } catch (err) {
       setDeleteError(
@@ -405,6 +409,20 @@ function SignedInView() {
         <Text style={styles.signOutText}>Cerrar sesión</Text>
       </Pressable>
 
+      {hasCredentials && (
+        <Pressable
+          style={styles.deleteAccountButton}
+          onPress={() =>
+            Alert.alert(`Desactivar ${nombreBiometria}`, "La próxima vez tendrás que entrar con tu correo y contraseña.", [
+              { text: "Cancelar", style: "cancel" },
+              { text: "Desactivar", style: "destructive", onPress: () => clearCredentials().catch(() => {}) },
+            ])
+          }
+        >
+          <Text style={styles.faceIdOffText}>Desactivar entrada con {nombreBiometria}</Text>
+        </Pressable>
+      )}
+
       <Pressable
         style={styles.deleteAccountButton}
         onPress={confirmDeleteAccount}
@@ -564,6 +582,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   signOutText: { color: "#ff4f3f", fontSize: 15, fontWeight: "700" },
+  faceIdOffText: { color: "#06300999", fontSize: 13, fontWeight: "600" },
   deleteAccountButton: {
     marginTop: 12,
     alignItems: "center",

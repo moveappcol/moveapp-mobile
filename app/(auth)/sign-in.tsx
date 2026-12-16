@@ -1,9 +1,11 @@
 import { useSignIn } from "@clerk/expo/legacy";
 import { useSSO } from "@clerk/expo";
+import { useLocalCredentials } from "@clerk/expo/local-credentials";
 import { Link, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,6 +24,13 @@ function errorMessage(err: unknown, fallback: string) {
 export default function SignInScreen() {
   const { signIn, setActive, isLoaded } = useSignIn();
   const { startSSOFlow } = useSSO();
+  // Face ID / huella: después de entrar con correo y contraseña, la app
+  // ofrece guardarlos en el llavero del celular, protegidos con biometría.
+  // La próxima vez basta con "Entrar con Face ID". Solo aplica a cuentas con
+  // contraseña (quien entra con Google sigue usando ese botón).
+  const { hasCredentials, setCredentials, authenticate, biometricType } = useLocalCredentials();
+  const nombreBiometria = biometricType === "face-recognition" ? "Face ID" : "tu huella";
+  const [bioLoading, setBioLoading] = useState(false);
   const router = useRouter();
   useWarmUpBrowser();
 
@@ -67,6 +76,12 @@ export default function SignInScreen() {
 
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
+        if (biometricType && !hasCredentials) {
+          await ofrecerBiometria(email.trim(), password);
+        } else if (biometricType && hasCredentials) {
+          // Si cambió la contraseña, se actualiza la guardada.
+          await setCredentials({ identifier: email.trim(), password }).catch(() => {});
+        }
         router.replace("/");
       } else {
         setError("No pudimos completar el inicio de sesión. Intenta de nuevo.");
@@ -75,6 +90,48 @@ export default function SignInScreen() {
       setError(errorMessage(err, "Correo o contraseña incorrectos."));
     } finally {
       setLoading(false);
+    }
+  }
+
+  function ofrecerBiometria(identifier: string, pass: string): Promise<void> {
+    return new Promise((resolve) => {
+      Alert.alert(
+        `¿Entrar con ${nombreBiometria} la próxima vez?`,
+        `Así no tienes que escribir tu contraseña. Puedes desactivarlo cuando quieras desde tu perfil.`,
+        [
+          { text: "Ahora no", style: "cancel", onPress: () => resolve() },
+          {
+            text: "Activar",
+            onPress: () => {
+              setCredentials({ identifier, password: pass })
+                .catch(() => {})
+                .finally(() => resolve());
+            },
+          },
+        ]
+      );
+    });
+  }
+
+  async function onBiometricSignIn() {
+    if (!isLoaded || bioLoading) return;
+    setError(null);
+    setBioLoading(true);
+    try {
+      const result = await authenticate();
+      if (result.status === "complete") {
+        await setActive({ session: result.createdSessionId });
+        router.replace("/");
+      } else {
+        setError("No pudimos completar el inicio de sesión. Entra con tu contraseña.");
+      }
+    } catch (err) {
+      // Si la persona canceló Face ID no mostramos nada; si la contraseña
+      // guardada ya no sirve (la cambió en la web), pedimos entrar normal.
+      const msg = errorMessage(err, "");
+      if (msg) setError(`${msg} Entra con tu correo y contraseña.`);
+    } finally {
+      setBioLoading(false);
     }
   }
 
@@ -218,6 +275,19 @@ export default function SignInScreen() {
     >
       <Text style={styles.title}>UNIQUE</Text>
 
+      {hasCredentials && biometricType && (
+        <>
+          <Pressable style={styles.button} onPress={onBiometricSignIn} disabled={bioLoading}>
+            {bioLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Entrar con {nombreBiometria}</Text>
+            )}
+          </Pressable>
+          <Text style={styles.divider}>o con tu correo</Text>
+        </>
+      )}
+
       <TextInput
         style={styles.input}
         placeholder="Correo"
@@ -286,6 +356,13 @@ const styles = StyleSheet.create({
     textAlign: "center",
     textTransform: "uppercase",
     marginBottom: 32,
+  },
+  divider: {
+    fontSize: 13,
+    color: "#06300999",
+    textAlign: "center",
+    marginTop: 18,
+    marginBottom: 14,
   },
   subtitle: {
     fontSize: 14,
