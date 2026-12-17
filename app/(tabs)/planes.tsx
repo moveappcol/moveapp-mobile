@@ -7,6 +7,8 @@ import {
   ahorroPorcentaje,
   bonoBlackFridayPorcentaje,
   creditosCompraPlan,
+  PRECIO_CREDITO_SUELTO,
+  MINIMO_CREDITOS_SUELTOS,
 } from "@/lib/credits-pricing";
 import NavidadCard from "@/components/NavidadCard";
 import { PlanesAbajo, PlanesArriba } from "@/components/PlanesExplicados";
@@ -17,6 +19,10 @@ export default function PlanesScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <NavidadCard />
       <PlanesArriba />
+      {/* Zona de compra: fondo propio para que se distinga de la explicación
+          de arriba y de abajo. Primero los planes, luego los créditos sueltos. */}
+      <View style={styles.compraZona}>
+      <Text style={styles.zonaKicker}>COMPRAR</Text>
       <Text style={styles.title}>Elige tu plan</Text>
       <Text style={styles.subtitle}>Planes mensuales de créditos. Cancelas cuando quieras.</Text>
 
@@ -63,6 +69,23 @@ export default function PlanesScreen() {
         </View>
       ))}
 
+      <View style={styles.separador} />
+      <Text style={styles.title}>Créditos sueltos</Text>
+      <Text style={styles.subtitle}>Sin plan y sin suscripción: compras solo los que necesitas.</Text>
+
+      <View style={styles.sueltosCard}>
+        <Text style={styles.sueltosEtiqueta}>PAGO ÚNICO</Text>
+        <Text style={styles.sueltosPrecio}>{formatCOP(PRECIO_CREDITO_SUELTO)} por crédito</Text>
+        <Text style={styles.sueltosBody}>
+          Mínimo {MINIMO_CREDITOS_SUELTOS} créditos. Ideal para esa clase que quieres probar o si se te acabaron los del plan.
+        </Text>
+        <Link href="/creditos-sueltos" asChild>
+          <Pressable style={styles.sueltosButton}>
+            <Text style={styles.sueltosButtonText}>Comprar créditos sueltos</Text>
+          </Pressable>
+        </Link>
+      </View>
+
       <Link href="/canjear" asChild>
         <Pressable style={styles.canjearLink}>
           <Text style={styles.canjearLinkText}>¿Te regalaron un plan? Canjéalo aquí →</Text>
@@ -71,17 +94,6 @@ export default function PlanesScreen() {
       <Text style={styles.descuentoNota}>
         ¿Tienes un código de descuento? Elige tu plan arriba y escríbelo en "Código de descuento" antes de pagar.
       </Text>
-
-      <View style={styles.sueltosCard}>
-        <Text style={styles.sueltosTitle}>¿Quieres solo un crédito puntual?</Text>
-        <Text style={styles.sueltosBody}>
-          Compra créditos sueltos sin plan, para esa clase que quieres probar.
-        </Text>
-        <Link href="/creditos-sueltos" asChild>
-          <Pressable style={styles.sueltosButton}>
-            <Text style={styles.sueltosButtonText}>Comprar créditos sueltos</Text>
-          </Pressable>
-        </Link>
       </View>
 
       <PlanesAbajo />
@@ -143,7 +155,8 @@ const styles = StyleSheet.create({
   giftLinkText: { color: "#ffffffb3", fontSize: 12.5, fontWeight: "700" },
   canjearLink: {
     marginTop: 4,
-    marginBottom: 20,
+    marginBottom: 4,
+    backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#06300922",
     borderRadius: 14,
@@ -152,24 +165,33 @@ const styles = StyleSheet.create({
   },
   canjearLinkText: { fontSize: 13, fontWeight: "700", color: "#063009" },
   descuentoNota: { fontSize: 12, color: "#063009b3", textAlign: "center", marginTop: 6, marginHorizontal: 12, lineHeight: 17 },
-  sueltosCard: {
-    borderWidth: 1,
-    borderColor: "#06300922",
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 20,
-    backgroundColor: "#fff",
+  compraZona: {
+    backgroundColor: "#eaf7c9",
+    borderRadius: 26,
+    padding: 16,
+    paddingTop: 20,
+    marginTop: 8,
+    marginHorizontal: -4,
+    marginBottom: 8,
   },
-  sueltosTitle: { fontSize: 16, fontWeight: "800", color: "#063009" },
-  sueltosBody: { fontSize: 13, color: "#06300999", marginTop: 4, lineHeight: 18 },
+  zonaKicker: { fontSize: 11, fontWeight: "800", letterSpacing: 1.5, color: "#ff4f3f", marginBottom: 4 },
+  separador: { height: 1, backgroundColor: "#06300922", marginTop: 4, marginBottom: 20 },
+  sueltosCard: {
+    backgroundColor: "#ff4f3f",
+    borderRadius: 20,
+    padding: 22,
+    marginBottom: 16,
+  },
+  sueltosEtiqueta: { fontSize: 13, fontWeight: "700", color: "#ffffffd9", letterSpacing: 0.5 },
+  sueltosPrecio: { fontSize: 22, fontWeight: "800", color: "#fff", marginTop: 6 },
+  sueltosBody: { fontSize: 13, color: "#ffffffe6", marginTop: 6, lineHeight: 18 },
   sueltosButton: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: "#063009",
+    marginTop: 16,
+    backgroundColor: "#fff",
     borderRadius: 999,
     paddingVertical: 12,
     alignItems: "center",
   },
-  sueltosButtonText: { color: "#063009", fontSize: 14, fontWeight: "700" },
+  sueltosButtonText: { color: "#ff4f3f", fontSize: 14, fontWeight: "800" },
   disclaimer: { fontSize: 12, color: "#06300999", marginTop: 24, lineHeight: 18 },
 });
