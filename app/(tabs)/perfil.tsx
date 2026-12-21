@@ -291,10 +291,11 @@ function SignedInView() {
                 {state.plan.plan ? `${state.plan.plan.name ?? ""} — ${state.plan.plan.label}` : "—"}
               </Text>
               <Text style={styles.planMeta}>Estado: {state.plan.estado}</Text>
-              {state.plan.proximoCobro && (
+              {/* Si canceló (o falló el pago) no hay próximo cobro: mostrarlo confunde. */}
+              {state.plan.estado === "Activa" && state.plan.proximoCobro && (
                 <Text style={styles.planMeta}>Próximo cobro: {state.plan.proximoCobro}</Text>
               )}
-              {state.plan.planSiguiente && (
+              {state.plan.estado === "Activa" && state.plan.planSiguiente && (
                 <Text style={styles.planMeta}>
                   Cambia a {state.plan.planSiguiente.name} ({state.plan.planSiguiente.label}) en la
                   próxima renovación
