@@ -91,9 +91,12 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
           {cot.esComunidad && cot.maxCreditos > 0 && (
             <View style={styles.creditosBox}>
               <Text style={styles.label}>¿Cuántos créditos quieres usar?</Text>
+              <Text style={styles.maxTxt}>
+                Máximo puedes usar {cot.maxCreditos} {cot.maxCreditos === 1 ? "crédito" : "créditos"} en esta experiencia.
+              </Text>
               <View style={styles.stepper}>
                 <Pressable
-                  style={styles.stepBtn}
+                  style={[styles.stepBtn, creditos <= 0 && styles.stepOff]}
                   onPress={() => setCreditos((c) => Math.max(0, c - 1))}
                   disabled={creditos <= 0}
                 >
@@ -101,10 +104,10 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
                 </Pressable>
                 <View style={{ alignItems: "center" }}>
                   <Text style={styles.big}>{creditos}</Text>
-                  <Text style={styles.small}>de {cot.maxCreditos} créditos</Text>
+                  <Text style={styles.small}>{creditos === 1 ? "crédito" : "créditos"}</Text>
                 </View>
                 <Pressable
-                  style={styles.stepBtn}
+                  style={[styles.stepBtn, creditos >= cot.maxCreditos && styles.stepOff]}
                   onPress={() => setCreditos((c) => Math.min(cot.maxCreditos, c + 1))}
                   disabled={creditos >= cot.maxCreditos}
                 >
@@ -126,7 +129,7 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
               </View>
               {creditos > 0 && (
                 <View style={styles.row}>
-                  <Text style={styles.resumenMuted}>Pagas con {creditos} créditos</Text>
+                  <Text style={styles.resumenMuted}>Pagas con {creditos} {creditos === 1 ? "crédito" : "créditos"}</Text>
                   <Text style={styles.resumenTxt}>−{cop(creditos * valorCredito)}</Text>
                 </View>
               )}
@@ -144,7 +147,9 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.botonTexto}>
-                {creditos > 0 ? `Pagar ${creditos} créditos + ${cop(plata)}` : `Pagar ${cop(plata)}`}
+                {creditos > 0
+                  ? `Pagar ${creditos} ${creditos === 1 ? "crédito" : "créditos"} + ${cop(plata)}`
+                  : `Pagar ${cop(plata)}`}
               </Text>
             )}
           </Pressable>
@@ -168,6 +173,8 @@ const styles = StyleSheet.create({
   creditosBox: { backgroundColor: "#D4FF3F4d", borderRadius: 14, padding: 12, marginTop: 10 },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#063009", alignItems: "center", justifyContent: "center" },
+  stepOff: { opacity: 0.25 },
+  maxTxt: { color: "#063009b3", fontSize: 12, marginTop: 2 },
   stepTxt: { color: "#fff", fontSize: 24, fontWeight: "700", marginTop: -2 },
   big: { color: "#063009", fontSize: 24, fontWeight: "900" },
   small: { color: "#06300980", fontSize: 11, textAlign: "center", marginTop: 6 },
