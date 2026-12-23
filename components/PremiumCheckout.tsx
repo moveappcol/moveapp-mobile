@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "@clerk/expo";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { formatFechaLarga, formatHora } from "@/lib/dias";
 import { apiFetch } from "@/lib/api";
 import type { Clase } from "@/lib/classes";
 
@@ -20,12 +20,11 @@ const cop = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
  * los dos precios para que se vea el beneficio de tener plan; con plan,
  * deja elegir cuántos créditos usar. El pago se hace en el Web Checkout de
  * Wompi (navegador) y la reserva la crea el backend cuando se aprueba. */
-export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDone: () => void }) {
+export default function PremiumCheckout({ clase }: { clase: Clase; onDone?: () => void }) {
   const { isSignedIn, getToken } = useAuth();
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [creditos, setCreditos] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [pagando, setPagando] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -46,22 +45,18 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
   const precio = cot?.esComunidad ? comunidad : publico;
   const plata = precio - creditos * valorCredito;
 
-  async function pagar() {
-    setError(null);
-    setPagando(true);
-    try {
-      const token = await getToken();
-      const r = await apiFetch<{ ok: boolean; url: string }>(`/experiencias-premium/${clase.id}`, token, {
-        method: "POST",
-        body: { creditos },
-      });
-      await WebBrowser.openBrowserAsync(r.url);
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No pudimos abrir el pago.");
-    } finally {
-      setPagando(false);
-    }
+  function pagar() {
+    // El pago se hace en la pantalla de pago de la app (tarjeta o Nequi),
+    // igual que los planes y los créditos sueltos.
+    router.push({
+      pathname: "/experiencia-premium/[claseId]",
+      params: {
+        claseId: clase.id,
+        creditos: String(creditos),
+        nombre: clase.name,
+        fecha: clase.fecha ? `${formatFechaLarga(clase.fecha)} · ${formatHora(clase.fecha)}` : "",
+      },
+    });
   }
 
   return (
@@ -142,16 +137,12 @@ export default function PremiumCheckout({ clase, onDone }: { clase: Clase; onDon
             <Text style={styles.nota}>Con un plan UNIQUE pagarías {cop(comunidad)} y podrías usar tus créditos.</Text>
           )}
 
-          <Pressable style={styles.boton} onPress={pagar} disabled={pagando}>
-            {pagando ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.botonTexto}>
-                {creditos > 0
-                  ? `Pagar ${creditos} ${creditos === 1 ? "crédito" : "créditos"} + ${cop(plata)}`
-                  : `Pagar ${cop(plata)}`}
-              </Text>
-            )}
+          <Pressable style={styles.boton} onPress={pagar}>
+            <Text style={styles.botonTexto}>
+              {creditos > 0
+                ? `Pagar ${creditos} ${creditos === 1 ? "crédito" : "créditos"} + ${cop(plata)}`
+                : `Pagar ${cop(plata)}`}
+            </Text>
           </Pressable>
           <Text style={styles.small}>Puedes cancelar hasta 5 días antes y te devolvemos todo.</Text>
         </>
