@@ -15,6 +15,9 @@ export type Clase = {
    * pueda reservar" en vez de Reservar/clase llena, sin importar los
    * cupos. Ver el mismo campo en el backend (src/lib/classes.ts). */
   proximamente: boolean;
+  /** Experiencia Premium (créditos + plata): la tarjeta muestra la etiqueta
+   * PREMIUM. Opcional porque versiones viejas del backend no lo mandan. */
+  premium?: boolean;
   /** Fotos propias de la clase (solo se muestran en Experiencias) — versión
    * liviana para la tarjeta y versión completa para el visor. Opcionales:
    * vacías o ausentes si la clase no tiene. */

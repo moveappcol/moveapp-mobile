@@ -633,6 +633,11 @@ export default function GymDetailScreen() {
                       </Text>
                     </View>
                   )}
+                  {clase.premium && (
+                    <View style={styles.eventoPremium}>
+                      <Text style={styles.eventoPremiumText}>PREMIUM</Text>
+                    </View>
+                  )}
                 </Pressable>
               )}
               <Text style={styles.cardTitle}>{clase.name}</Text>
@@ -648,8 +653,10 @@ export default function GymDetailScreen() {
               )}
               {modoPlano && (
                 <View style={styles.eventoBadges}>
-                  {!clase.linkExterno && (
-                    <Text style={styles.badgeIncluida}>Incluida con tu plan</Text>
+                  {clase.premium ? (
+                    <Text style={styles.badgePremium}>Premium · créditos + plata</Text>
+                  ) : (
+                    !clase.linkExterno && <Text style={styles.badgeIncluida}>Incluida con tu plan</Text>
                   )}
                   {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
                     <Text style={styles.badgeCupos}>Quedan {clase.cuposDisponibles} cupos</Text>
@@ -1029,8 +1036,11 @@ const styles = StyleSheet.create({
   eventoFoto: { width: "100%", aspectRatio: 16 / 10, borderRadius: 14, marginBottom: 12, backgroundColor: "#06300911" },
   eventoFecha: { position: "absolute", left: 10, top: 10, backgroundColor: "#fff", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   eventoFechaText: { fontSize: 12, fontWeight: "800", color: "#063009" },
+  eventoPremium: { position: "absolute", right: 10, top: 10, backgroundColor: "#FF4F3F", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  eventoPremiumText: { fontSize: 11, fontWeight: "900", color: "#fff", letterSpacing: 1 },
   eventoBadges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   badgeIncluida: { backgroundColor: "#D4FF3F", color: "#063009", fontSize: 11, fontWeight: "800", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
+  badgePremium: { backgroundColor: "#FF4F3F", color: "#fff", fontSize: 11, fontWeight: "800", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
   badgeCupos: { backgroundColor: "#0630090d", color: "#063009", fontSize: 11, fontWeight: "700", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: "hidden" },
   pasadaFoto: { width: 150, height: 150, borderRadius: 14, marginRight: 8, backgroundColor: "#06300911" },
   buttonGreen: { backgroundColor: "#063009" },
