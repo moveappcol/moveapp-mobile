@@ -653,11 +653,7 @@ export default function GymDetailScreen() {
               )}
               {modoPlano && (
                 <View style={styles.eventoBadges}>
-                  {clase.premium ? (
-                    <Text style={styles.badgePremium}>Premium · créditos + plata</Text>
-                  ) : (
-                    !clase.linkExterno && <Text style={styles.badgeIncluida}>Incluida con tu plan</Text>
-                  )}
+                  {clase.premium && <Text style={styles.badgePremium}>Premium · créditos + plata</Text>}
                   {!clase.proximamente && !clase.linkExterno && clase.cuposDisponibles > 2 && (
                     <Text style={styles.badgeCupos}>Quedan {clase.cuposDisponibles} cupos</Text>
                   )}
