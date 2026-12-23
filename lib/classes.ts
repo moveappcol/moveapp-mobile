@@ -18,6 +18,9 @@ export type Clase = {
   /** Experiencia Premium (créditos + plata): la tarjeta muestra la etiqueta
    * PREMIUM. Opcional porque versiones viejas del backend no lo mandan. */
   premium?: boolean;
+  /** Solo Premium: precios en pesos (con plan / sin plan). */
+  precioComunidad?: number | null;
+  precioPublico?: number | null;
   /** Fotos propias de la clase (solo se muestran en Experiencias) — versión
    * liviana para la tarjeta y versión completa para el visor. Opcionales:
    * vacías o ausentes si la clase no tiene. */

@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { apiFetch } from "@/lib/api";
+import PremiumCheckout from "@/components/PremiumCheckout";
 import { getCached, setCached } from "@/lib/cache";
 import { BackButton } from "@/components/BackButton";
 import { Skeleton } from "@/components/Skeleton";
@@ -677,7 +678,7 @@ export default function GymDetailScreen() {
                 </ScrollView>
               )}
               {/* "Próximamente": se anuncia sin precio todavía. */}
-              {!clase.linkExterno && !clase.proximamente && (
+              {!clase.linkExterno && !clase.proximamente && !clase.premium && (
                 <Text style={styles.cardSubtitle}>
                   {precioEfectivo(clase) < clase.credits && (
                     <Text style={styles.creditsStrikethrough}>{clase.credits} </Text>
@@ -759,6 +760,14 @@ export default function GymDetailScreen() {
                 </View>
               ) : yaReservada ? (
                 <Text style={styles.successText}>Ya reservaste esta clase.</Text>
+              ) : clase.premium && !clase.proximamente && clase.fecha ? (
+                sinCupos ? (
+                  <Text style={styles.mutedText}>Ya no quedan cupos para esta experiencia.</Text>
+                ) : isBookingClosed(clase.fecha, gym.bookingCutoffMinutes) ? (
+                  <Text style={styles.mutedText}>Las reservas para esta experiencia ya cerraron.</Text>
+                ) : (
+                  <PremiumCheckout clase={clase} onDone={load} />
+                )
               ) : !clase.proximamente && !reservasAbiertas ? (
                 <Text style={styles.mutedText}>
                   Todavía estamos cargando los cupos — las reservas abren el {reservasAbrenLabel}.
